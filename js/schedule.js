@@ -1,7 +1,7 @@
 (async()=>{
 /* Where the hourly-updated list lives (GitHub "data" branch).
    Replace YOUR-GITHUB-NAME with your GitHub username (and the repo name if it is different). */
-const LIVE_URL='https://raw.githubusercontent.com/YOUR-GITHUB-NAME/inverium-site/data/events.json';
+const LIVE_URL='https://raw.githubusercontent.com/Upperphy/inverium/data/events.json';
 const LIVE_MS=5*3600e3; /* a tournament counts as "live" for 5h after it starts, then hides */
 
 /* 1) live list from GitHub, 2) backup list in js/events.js */

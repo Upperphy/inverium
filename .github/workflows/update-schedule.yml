@@ -2,27 +2,43 @@ name: Update tournament schedule
 
 on:
   schedule:
-    - cron: "17 5 */2 * *"   # every 2 days at 05:17 UTC (07:17 in Bulgaria)
-  workflow_dispatch:
+    - cron: "23 * * * *"   # every hour at :23
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
 
 permissions:
   contents: write
 
+concurrency:
+  group: schedule
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Check Matcherino for Inverium Esports registrations
-        run: node scripts/update-schedule.mjs
-      - name: Save changes
+        run: node scripts/update-schedule.mjs --json "$RUNNER_TEMP/events.json"
+      # The list is saved on a separate "data" branch, so Netlify does NOT
+      # redeploy the site (and use credits) every time it changes.
+      - name: Save to the data branch
         run: |
-          if git diff --quiet; then echo "Schedule unchanged"; exit 0; fi
           git config user.name "schedule-bot"
           git config user.email "schedule-bot@users.noreply.github.com"
-          git add js/events.js
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data
+            git worktree add "$RUNNER_TEMP/data" FETCH_HEAD
+            cd "$RUNNER_TEMP/data" && git checkout -B data
+          else
+            git worktree add --detach "$RUNNER_TEMP/data"
+            cd "$RUNNER_TEMP/data" && git checkout --orphan data && git rm -rfq .
+          fi
+          cp "$RUNNER_TEMP/events.json" events.json
+          git add events.json
+          if git diff --cached --quiet; then echo "Schedule unchanged"; exit 0; fi
           git commit -m "Update tournament schedule"
-          git push
+          git push origin data

@@ -1,6 +1,6 @@
 // Updates js/events.js with every featured Brawl Stars event on Matcherino
 // that the team "Inverium Esports" is registered for.
-// Run by GitHub Actions every 2 days (see .github/workflows/update-schedule.yml).
+// Run by GitHub Actions every hour (see .github/workflows/update-schedule.yml).
 // You can also run it yourself with:  node scripts/update-schedule.mjs
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -45,11 +45,10 @@ export function render(list) {
   const pad = Math.max(...list.map((e) => JSON.stringify(e.name).length), 10) + 1;
   const lines = list.map((e) =>
     `  { name: ${(JSON.stringify(e.name) + ",").padEnd(pad + 1)} start: ${JSON.stringify(e.start)}, url: ${JSON.stringify(e.url)} }`);
-  return `/* Inverium Esports tournament schedule.
-   Updated automatically every 2 days from Matcherino (featured Brawl Stars events
-   where "Inverium Esports" is registered). Last checked: ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.
-   You can still edit it by hand: start times are in UTC (end with Z).
-   Finished tournaments hide themselves about 5 hours after they start. */
+  return `/* Inverium Esports tournament schedule — BACKUP list.
+   The site first loads the live list that GitHub Actions refreshes every hour
+   (events.json on the "data" branch). This file is only used if that fails.
+   Last checked: ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC. Start times are in UTC (end with Z). */
 window.INV_EVENTS = [
 ${lines.join(",\n")}
 ];
@@ -66,7 +65,15 @@ async function main() {
   });
   const list = found.filter(Boolean).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 
-  // keep the file unchanged if the list itself is the same (only the date would differ)
+  // --json <file>: write the live list for the website (used by GitHub Actions, every hour)
+  const jsonAt = process.argv.indexOf("--json");
+  if (jsonAt > -1) {
+    await writeFile(process.argv[jsonAt + 1], JSON.stringify(list, null, 2) + "\n");
+    console.log(`Found ${list.length} tournaments:\n` + list.map((e) => `  ${e.start}  ${e.name}`).join("\n"));
+    return;
+  }
+
+  // otherwise: refresh js/events.js (the built-in backup list) if the list changed
   const old = await readFile(OUT, "utf8").catch(() => "");
   const same = list.every((e) => old.includes(e.url) && old.includes(e.start)) && (old.match(/url:/g) || []).length === list.length;
   if (same) { console.log(`No changes (${list.length} tournaments).`); return; }
